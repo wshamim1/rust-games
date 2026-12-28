@@ -1,20 +1,26 @@
+pub mod archery;
 pub mod asteroids;
 pub mod basketball;
 pub mod blocks;
 pub mod bowling;
 pub mod breakout;
+pub mod checkers;
 pub mod connect4;
 pub mod crates;
 pub mod crossing;
 pub mod flappy;
+pub mod hockey;
 pub mod invaders;
 pub mod lander;
+pub mod match3;
 pub mod minesweeper;
 pub mod missiles;
 pub mod muncher;
 pub mod pong;
 pub mod reversi;
+pub mod slicer;
 pub mod snake;
+pub mod tower;
 pub mod twenty48;
 
 use crate::Game;
@@ -27,7 +33,7 @@ pub struct Entry {
     pub start: fn() -> Box<dyn Game>,
 }
 
-pub const ALL: [Entry; 18] = [
+pub const ALL: [Entry; 24] = [
     Entry {
         name: "Snake",
         tagline: "Eat, grow, don't bite",
@@ -135,5 +141,41 @@ pub const ALL: [Entry; 18] = [
         tagline: "Beat the buzzer",
         controls: "Flick the mouse up, hold and release Space, or C and swing your hand",
         start: || Box::new(basketball::Basketball::new()),
+    },
+    Entry {
+        name: "Fruit Slicer",
+        tagline: "Slash fruit, not bombs",
+        controls: "Swipe with the mouse or Arrows, or press C and slash with your hand",
+        start: || Box::new(slicer::Slicer::new()),
+    },
+    Entry {
+        name: "Match Three",
+        tagline: "Line up gems in 30 moves",
+        controls: "Drag a gem to swap it, or Space to pick it and Arrows to swap",
+        start: || Box::new(match3::MatchThree::new()),
+    },
+    Entry {
+        name: "Air Hockey",
+        tagline: "First to seven goals",
+        controls: "Move the mallet with the mouse, Arrows or your hand (C)",
+        start: || Box::new(hockey::Hockey::new()),
+    },
+    Entry {
+        name: "Archery",
+        tagline: "Mind the wind",
+        controls: "Aim, hold the button or Space to pull the string, let go to shoot",
+        start: || Box::new(archery::Archery::new()),
+    },
+    Entry {
+        name: "Tower Stack",
+        tagline: "Drop blocks, build high",
+        controls: "Space or click to drop the block",
+        start: || Box::new(tower::Tower::new()),
+    },
+    Entry {
+        name: "Checkers",
+        tagline: "Jump them all",
+        controls: "Arrows and Space, or click a piece and where it goes",
+        start: || Box::new(checkers::Checkers::new()),
     },
 ];

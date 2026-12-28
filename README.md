@@ -1,6 +1,6 @@
 # Rust Arcade
 
-Eighteen classic games in one window, written in Rust with
+Twenty-four classic games in one window, written in Rust with
 [macroquad](https://macroquad.rs).
 
 ![Menu](screenshots/menu.png)
@@ -31,8 +31,14 @@ cargo run --release
 | Reversi | Trap and flip discs to hold more than the computer | Arrows to choose, Space or click to place |
 | Bowling | Knock down the pins over ten frames | Swing your hand (see below), flick the mouse up, or Space for direction, power and throw |
 | Basketball | Score all you can in 60 seconds; the hoop starts to move | Swing your hand, flick the mouse up, or hold Space and let go; Left / Right to move |
+| Fruit Slicer | Slash the fruit, leave the bombs; three at once is a combo | Swipe your hand or the mouse, no button needed, or Arrows |
+| Match Three | Swap gems to line up three or more; five gives an extra move | Drag a gem or click two; Space to pick and Arrows to swap |
+| Air Hockey | Score seven goals before the computer | Mouse, hand or Arrows to move the mallet |
+| Archery | Hit the middle from four distances; the arrow shows the wind | Aim, hold the button, Space or a pinch to pull, let go to shoot |
+| Tower Stack | Drop each block on the last; what hangs over is cut off | Space, click or pinch to drop |
+| Checkers | Capture every piece of the computer; captures are forced | Click a piece and its next square, or Arrows and Space |
 
-WASD works in place of the arrows. In any game, `P` pauses, `Esc` returns to
+`Tab` turns the menu's pages. WASD works in place of the arrows. In any game, `P` pauses, `Esc` returns to
 the menu and `Enter` restarts after a game ends.
 
 ### Play with your hand
@@ -43,7 +49,8 @@ Pinching thumb and index finger is the action button.
 
 | Where | Moving your hand | Pinching |
 | --- | --- | --- |
-| Menu, Minesweeper, Connect Four, Missiles, Reversi | Moves a pointer | Clicks |
+| Menu, Minesweeper, Connect Four, Missiles, Reversi, Match Three, Air Hockey, Archery, Checkers | Moves a pointer | Clicks; hold to drag |
+| Fruit Slicer | Moves the blade; only fast moves cut | Not needed |
 | Bowling, Basketball | See below | |
 | All other games | Works like a joystick: away from the middle is an arrow key | Space |
 
@@ -71,6 +78,9 @@ Best scores are saved in `highscores.txt` in the folder you run from.
 | ![Crates](screenshots/crates.png) | ![Lander](screenshots/lander.png) |
 | ![Missiles](screenshots/missiles.png) | ![Reversi](screenshots/reversi.png) |
 | ![Bowling](screenshots/bowling.png) | ![Basketball](screenshots/basketball.png) |
+| ![Fruit Slicer](screenshots/fruit-slicer.png) | ![Match Three](screenshots/match-three.png) |
+| ![Air Hockey](screenshots/air-hockey.png) | ![Archery](screenshots/archery.png) |
+| ![Tower Stack](screenshots/tower-stack.png) | ![Checkers](screenshots/checkers.png) |
 
 ## Develop
 
@@ -80,5 +90,5 @@ cargo run --example screenshots    # regenerate the pictures above
 ```
 
 To add a game, create a file in `src/games/`, implement the `Game` trait from
-`src/lib.rs`, and add an entry to `ALL` in `src/games/mod.rs`. The menu has
-room for twenty entries.
+`src/lib.rs`, and add an entry to `ALL` in `src/games/mod.rs`. The menu
+adds pages of twenty as needed; `Tab` turns them.

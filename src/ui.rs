@@ -75,6 +75,11 @@ pub fn text_centered(s: &str, cx: f32, y: f32, size: f32, color: Color) {
     text(s, cx - text_width(s, size) / 2.0, y, size, color);
 }
 
+/// A circle that looks round at any size, unlike macroquad's own.
+pub fn big_circle(x: f32, y: f32, r: f32, color: Color) {
+    draw_poly(x, y, 72, r, 0.0, color);
+}
+
 /// The bar above every game.
 pub fn top_bar(name: &str, info: &str, score: u32, best: u32) {
     draw_rectangle(0.0, 0.0, WIDTH, TOP, PANEL);

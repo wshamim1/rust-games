@@ -6,7 +6,7 @@ use rust_games::{Hand, Input, Status, games, menu, scores::HighScores, ui};
 
 const DT: f32 = 1.0 / 60.0;
 
-fn random_input() -> Input {
+fn random_input(time: f32) -> Input {
     let chance = |percent: i32| rand::gen_range(0, 100) < percent;
     Input {
         left: chance(40),
@@ -20,6 +20,11 @@ fn random_input() -> Input {
         down_pressed: chance(4),
         fire_pressed: chance(3),
         flag_pressed: chance(1),
+        // Sweep the mouse around for games that follow it.
+        mouse: vec2(
+            400.0 + 300.0 * (time * 5.0).sin(),
+            320.0 + 160.0 * (time * 6.7).sin(),
+        ),
         ..Default::default()
     }
 }
@@ -58,8 +63,8 @@ async fn main() {
     for entry in &games::ALL {
         let mut game = (entry.start)();
         // Start over if the random player loses.
-        for _ in 0..60 * 8 {
-            game.update(&random_input(), DT);
+        for frame in 0..60 * 8 {
+            game.update(&random_input(frame as f32 * DT), DT);
             if game.status() != Status::Playing {
                 game = (entry.start)();
             }

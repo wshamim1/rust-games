@@ -3,6 +3,9 @@ use macroquad::prelude::*;
 use crate::{Hand, Input, games, scores::HighScores, ui};
 
 const COLUMNS: usize = 4;
+/// Games on each page.
+const PAGE: usize = 20;
+const PAGE_BUTTON: Rect = Rect::new(20.0, 34.0, 161.0, 36.0);
 const HAND_BUTTON: Rect = Rect::new(619.0, 34.0, 161.0, 36.0);
 
 /// Whether `point` is on the button that turns hand control on.
@@ -11,6 +14,7 @@ pub fn on_hand_button(point: Vec2) -> bool {
 }
 
 fn card(i: usize) -> Rect {
+    let i = i % PAGE;
     let (col, row) = (i % COLUMNS, i / COLUMNS);
     Rect::new(
         20.0 + col as f32 * 193.0,
@@ -20,9 +24,24 @@ fn card(i: usize) -> Rect {
     )
 }
 
-/// The game whose card is at `point`, if any.
-pub fn card_at(point: Vec2) -> Option<usize> {
-    (0..games::ALL.len()).find(|&i| card(i).contains(point))
+/// Games on the page that shows `selected`.
+fn page_of(selected: usize) -> std::ops::Range<usize> {
+    let start = selected / PAGE * PAGE;
+    start..(start + PAGE).min(games::ALL.len())
+}
+
+/// The game whose card is at `point` on the page that shows `selected`.
+pub fn card_at(point: Vec2, selected: usize) -> Option<usize> {
+    page_of(selected).find(|&i| card(i).contains(point))
+}
+
+pub fn on_page_button(point: Vec2) -> bool {
+    PAGE_BUTTON.contains(point)
+}
+
+/// The first game of the next page, or of the first page after the last.
+pub fn next_page(selected: usize) -> usize {
+    page_of(selected).end % games::ALL.len()
 }
 
 /// The card selected after this frame's arrow keys. Moving past an edge
@@ -50,6 +69,14 @@ pub fn step(selected: usize, input: &Input) -> usize {
 pub fn draw(selected: usize, scores: &HighScores, camera: Option<usize>, hand: Hand) {
     let cx = ui::WIDTH / 2.0;
     ui::text_centered("RUST ARCADE", cx, 70.0, 60.0, ui::ACCENT);
+    let r = PAGE_BUTTON;
+    let (page, pages) = (selected / PAGE + 1, games::ALL.len().div_ceil(PAGE));
+    draw_rectangle(r.x, r.y, r.w, r.h, ui::PANEL);
+    draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, ui::MUTED);
+    let label = format!("Page {page}/{pages}");
+    ui::text(&label, r.x + 12.0, r.y + 24.0, 20.0, ui::TEXT);
+    ui::text("Tab", r.right() - 42.0, r.y + 24.0, 20.0, ui::MUTED);
+
     let r = HAND_BUTTON;
     let (label, color) = match camera {
         None => ("Hand: off".to_string(), ui::MUTED),
@@ -60,7 +87,8 @@ pub fn draw(selected: usize, scores: &HighScores, camera: Option<usize>, hand: H
     ui::text(&label, r.x + 12.0, r.y + 24.0, 20.0, color);
     ui::text("C", r.right() - 22.0, r.y + 24.0, 20.0, ui::MUTED);
 
-    for (i, entry) in games::ALL.iter().enumerate() {
+    for i in page_of(selected) {
+        let entry = &games::ALL[i];
         let r = card(i);
         let active = i == selected;
         draw_rectangle(r.x, r.y, r.w, r.h, ui::PANEL);
@@ -114,6 +142,26 @@ mod tests {
 
     #[test]
     fn cards_fit_above_the_hints() {
-        assert!(card(games::ALL.len() - 1).bottom() < 526.0);
+        for i in 0..games::ALL.len() {
+            assert!(card(i).bottom() < 526.0);
+        }
+    }
+
+    #[test]
+    fn pages_show_every_game_once_and_wrap_around() {
+        let mut seen = Vec::new();
+        let mut selected = 0;
+        loop {
+            let page = page_of(selected);
+            for i in page.clone() {
+                assert_eq!(card_at(card(i).center(), selected), Some(i));
+            }
+            seen.extend(page);
+            selected = next_page(selected);
+            if selected == 0 {
+                break;
+            }
+        }
+        assert!(seen.into_iter().eq(0..games::ALL.len()));
     }
 }

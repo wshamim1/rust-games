@@ -105,7 +105,11 @@ impl Session {
 /// Handles menu keys. Returns the game to start, if one was picked.
 fn update_menu(selected: &mut usize, input: &Input) -> Option<&'static games::Entry> {
     *selected = menu::step(*selected, input);
-    let pointed = menu::card_at(input.mouse);
+    if is_key_pressed(KeyCode::Tab) || (input.click && menu::on_page_button(input.mouse)) {
+        *selected = menu::next_page(*selected);
+        return None;
+    }
+    let pointed = menu::card_at(input.mouse, *selected);
     if let (Hand::Seen { .. }, Some(i)) = (input.hand, pointed) {
         *selected = i;
     }
