@@ -1,6 +1,6 @@
 use macroquad::{prelude::*, rand::gen_range};
 
-use crate::{Game, Input, Status, ui};
+use crate::{Game, HandStyle, Input, Status, ui};
 
 const COLS: usize = 7;
 const ROWS: usize = 6;
@@ -319,6 +319,10 @@ impl Game for ConnectFour {
             (None, false, Disc::Cpu) => "Computer is thinking",
         }
         .to_string()
+    }
+
+    fn hand_style(&self) -> HandStyle {
+        HandStyle::Pointer
     }
 }
 

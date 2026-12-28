@@ -2,11 +2,15 @@
 //! provides the menu, pausing, high scores and the main loop.
 
 pub mod games;
+pub mod hand;
+pub mod handpad;
 pub mod input;
 pub mod menu;
 pub mod scores;
 pub mod ui;
 
+pub use hand::Hand;
+pub use handpad::HandStyle;
 pub use input::Input;
 
 /// Whether a game is still running or has finished.
@@ -27,4 +31,8 @@ pub trait Game {
     fn status(&self) -> Status;
     /// Extra text for the top bar, such as lives or level.
     fn info(&self) -> String;
+    /// How the game is played when the camera follows the player's hand.
+    fn hand_style(&self) -> HandStyle {
+        HandStyle::Stick
+    }
 }

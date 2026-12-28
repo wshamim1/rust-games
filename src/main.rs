@@ -1,14 +1,48 @@
 use macroquad::prelude::*;
-use rust_games::{Game, Input, Status, games, menu, scores::HighScores, ui};
+use rust_games::{
+    Game, Hand, HandStyle, Input, Status, games, hand::HandCamera, handpad::HandPad, menu,
+    scores::HighScores, ui,
+};
 
 /// Longest step passed to a game, so a stalled window can't cause a huge jump.
 const MAX_DT: f32 = 0.05;
+
+/// Time before a pinch can restart a finished game, so that one made while
+/// playing doesn't.
+const RESTART_DELAY: f32 = 1.0;
+
+/// Hand control: the camera in use, if any, and what it does.
+#[derive(Default)]
+struct HandControl {
+    camera: Option<(usize, HandCamera)>,
+    pad: HandPad,
+}
+
+impl HandControl {
+    /// Goes to the next camera, or turns it off after the last one.
+    fn switch(&mut self) {
+        let next = self.camera.take().map_or(0, |(i, _)| i + 1);
+        if next < HandCamera::count() {
+            self.camera = Some((next, HandCamera::start(next)));
+        }
+    }
+
+    fn hand(&self) -> Hand {
+        self.camera.as_ref().map_or(Hand::Off, |(_, c)| c.hand())
+    }
+
+    fn number(&self) -> Option<usize> {
+        self.camera.as_ref().map(|(i, _)| *i)
+    }
+}
 
 struct Session {
     entry: &'static games::Entry,
     game: Box<dyn Game>,
     paused: bool,
     new_best: bool,
+    /// Time since the game ended.
+    over: f32,
 }
 
 impl Session {
@@ -18,12 +52,14 @@ impl Session {
             game: (entry.start)(),
             paused: false,
             new_best: false,
+            over: 0.0,
         }
     }
 
-    fn update(&mut self, scores: &mut HighScores) {
+    fn update(&mut self, input: &Input, pinch: bool, dt: f32, scores: &mut HighScores) {
         if self.game.status() != Status::Playing {
-            if is_key_pressed(KeyCode::Enter) {
+            self.over += dt;
+            if is_key_pressed(KeyCode::Enter) || (pinch && self.over > RESTART_DELAY) {
                 *self = Self::new(self.entry);
             }
             return;
@@ -34,14 +70,13 @@ impl Session {
         if self.paused {
             return;
         }
-        self.game
-            .update(&Input::read(), get_frame_time().min(MAX_DT));
+        self.game.update(input, dt);
         if self.game.status() != Status::Playing {
             self.new_best = scores.record(self.entry.name, self.game.score());
         }
     }
 
-    fn draw(&self, scores: &HighScores) {
+    fn draw(&self, scores: &HighScores, by_hand: bool) {
         self.game.draw();
         let score = self.game.score();
         let best = scores.get(self.entry.name).max(score);
@@ -58,23 +93,21 @@ impl Session {
             Status::Won => "You win!",
             Status::Draw => "It's a draw",
         };
-        ui::overlay(title, "Enter to play again   Esc for menu");
+        let hint = if by_hand {
+            "Pinch or Enter to play again   Esc for menu"
+        } else {
+            "Enter to play again   Esc for menu"
+        };
+        ui::overlay(title, hint);
     }
 }
 
 /// Handles menu keys. Returns the game to start, if one was picked.
-fn update_menu(selected: &mut usize) -> Option<&'static games::Entry> {
-    let count = games::ALL.len();
-    let input = Input::read();
-    for (pressed, step) in [
-        (input.left_pressed, count - 1),
-        (input.right_pressed, 1),
-        (input.up_pressed, count - menu::COLUMNS),
-        (input.down_pressed, menu::COLUMNS),
-    ] {
-        if pressed {
-            *selected = (*selected + step) % count;
-        }
+fn update_menu(selected: &mut usize, input: &Input) -> Option<&'static games::Entry> {
+    *selected = menu::step(*selected, input);
+    let pointed = menu::card_at(input.mouse);
+    if let (Hand::Seen { .. }, Some(i)) = (input.hand, pointed) {
+        *selected = i;
     }
     // A game can be started directly with its number or a click.
     let numbers = [
@@ -88,7 +121,7 @@ fn update_menu(selected: &mut usize) -> Option<&'static games::Entry> {
         KeyCode::Key8,
         KeyCode::Key9,
     ];
-    let clicked = input.click.then(|| menu::card_at(input.mouse)).flatten();
+    let clicked = pointed.filter(|_| input.click);
     let direct = numbers
         .iter()
         .position(|&k| is_key_pressed(k))
@@ -117,27 +150,41 @@ async fn main() {
     let mut scores = HighScores::load("highscores.txt");
     let mut selected = 0;
     let mut session: Option<Session> = None;
+    let mut control = HandControl::default();
 
     loop {
+        let dt = get_frame_time().min(MAX_DT);
+        let mut input = Input::read();
+        let on_button = session.is_none() && input.click && menu::on_hand_button(input.mouse);
+        if is_key_pressed(KeyCode::C) || on_button {
+            control.switch();
+        }
+        let style = match &session {
+            Some(s) => s.game.hand_style(),
+            None => HandStyle::Pointer,
+        };
+        control.pad.apply(control.hand(), style, &mut input, dt);
+
         let escape = is_key_pressed(KeyCode::Escape);
         if let Some(s) = &mut session {
             if escape {
                 scores.record(s.entry.name, s.game.score());
                 session = None;
             } else {
-                s.update(&mut scores);
+                s.update(&input, control.pad.pinch_started(), dt, &mut scores);
             }
         } else if escape {
             return;
         } else {
-            session = update_menu(&mut selected).map(Session::new);
+            session = update_menu(&mut selected, &input).map(Session::new);
         }
 
         ui::begin_frame();
         match &session {
-            Some(s) => s.draw(&scores),
-            None => menu::draw(selected, &scores),
+            Some(s) => s.draw(&scores, control.camera.is_some()),
+            None => menu::draw(selected, &scores, control.number(), input.hand),
         }
+        control.pad.draw(style);
         ui::end_frame();
         next_frame().await;
     }

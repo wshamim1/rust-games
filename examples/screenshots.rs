@@ -2,7 +2,7 @@
 //! it to `screenshots/`. Run with `cargo run --example screenshots`.
 
 use macroquad::prelude::*;
-use rust_games::{Input, Status, games, menu, scores::HighScores, ui};
+use rust_games::{Hand, Input, Status, games, menu, scores::HighScores, ui};
 
 const DT: f32 = 1.0 / 60.0;
 
@@ -54,7 +54,7 @@ async fn main() {
     std::fs::create_dir_all("screenshots").expect("create screenshots folder");
     // An empty path means no saved scores, so yours stay out of the picture.
     let scores = HighScores::load("");
-    save("menu", || menu::draw(0, &scores)).await;
+    save("menu", || menu::draw(0, &scores, None, Hand::Off)).await;
     for entry in &games::ALL {
         let mut game = (entry.start)();
         // Start over if the random player loses.

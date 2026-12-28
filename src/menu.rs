@@ -1,16 +1,22 @@
 use macroquad::prelude::*;
 
-use crate::{games, scores::HighScores, ui};
+use crate::{Hand, Input, games, scores::HighScores, ui};
 
-pub const COLUMNS: usize = 3;
+const COLUMNS: usize = 4;
+const HAND_BUTTON: Rect = Rect::new(619.0, 34.0, 161.0, 36.0);
+
+/// Whether `point` is on the button that turns hand control on.
+pub fn on_hand_button(point: Vec2) -> bool {
+    HAND_BUTTON.contains(point)
+}
 
 fn card(i: usize) -> Rect {
     let (col, row) = (i % COLUMNS, i / COLUMNS);
     Rect::new(
-        20.0 + col as f32 * 260.0,
-        128.0 + row as f32 * 98.0,
-        240.0,
-        86.0,
+        20.0 + col as f32 * 193.0,
+        98.0 + row as f32 * 86.0,
+        181.0,
+        76.0,
     )
 }
 
@@ -19,10 +25,41 @@ pub fn card_at(point: Vec2) -> Option<usize> {
     (0..games::ALL.len()).find(|&i| card(i).contains(point))
 }
 
-/// Draws the title screen with `selected` highlighted.
-pub fn draw(selected: usize, scores: &HighScores) {
+/// The card selected after this frame's arrow keys. Moving past an edge
+/// continues on the other side.
+pub fn step(selected: usize, input: &Input) -> usize {
+    let count = games::ALL.len();
+    let (col, row) = (selected % COLUMNS, selected / COLUMNS);
+    // The last row may be shorter than the others.
+    let rows = (count - col).div_ceil(COLUMNS);
+    if input.left_pressed {
+        (selected + count - 1) % count
+    } else if input.right_pressed {
+        (selected + 1) % count
+    } else if input.up_pressed {
+        (row + rows - 1) % rows * COLUMNS + col
+    } else if input.down_pressed {
+        (row + 1) % rows * COLUMNS + col
+    } else {
+        selected
+    }
+}
+
+/// Draws the title screen with `selected` highlighted. `camera` is the number
+/// of the camera in use, if hand control is on.
+pub fn draw(selected: usize, scores: &HighScores, camera: Option<usize>, hand: Hand) {
     let cx = ui::WIDTH / 2.0;
-    ui::text_centered("RUST ARCADE", cx, 88.0, 64.0, ui::ACCENT);
+    ui::text_centered("RUST ARCADE", cx, 70.0, 60.0, ui::ACCENT);
+    let r = HAND_BUTTON;
+    let (label, color) = match camera {
+        None => ("Hand: off".to_string(), ui::MUTED),
+        Some(i) => (format!("Hand: cam {}", i + 1), ui::ACCENT),
+    };
+    draw_rectangle(r.x, r.y, r.w, r.h, ui::PANEL);
+    draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0, color);
+    ui::text(&label, r.x + 12.0, r.y + 24.0, 20.0, color);
+    ui::text("C", r.right() - 22.0, r.y + 24.0, 20.0, ui::MUTED);
+
     for (i, entry) in games::ALL.iter().enumerate() {
         let r = card(i);
         let active = i == selected;
@@ -31,19 +68,52 @@ pub fn draw(selected: usize, scores: &HighScores) {
             draw_rectangle_lines(r.x, r.y, r.w, r.h, 4.0, ui::ACCENT);
         }
         let color = if active { ui::ACCENT } else { ui::TEXT };
-        let x = r.x + 16.0;
-        ui::text(entry.name, x, r.y + 30.0, 28.0, color);
+        let x = r.x + 12.0;
+        ui::text(entry.name, x, r.y + 27.0, 28.0, color);
         // Only the first nine games have a number key.
         if i < 9 {
             let key = (i + 1).to_string();
-            let kx = r.right() - 16.0 - ui::text_width(&key, 20.0);
-            ui::text(&key, kx, r.y + 28.0, 20.0, ui::MUTED);
+            let kx = r.right() - 12.0 - ui::text_width(&key, 20.0);
+            ui::text(&key, kx, r.y + 25.0, 20.0, ui::MUTED);
         }
-        ui::text(entry.tagline, x, r.y + 52.0, 16.0, ui::MUTED);
+        ui::text(entry.tagline, x, r.y + 46.0, 14.0, ui::MUTED);
         let best = format!("Best {}", scores.get(entry.name));
-        ui::text(&best, x, r.y + 73.0, 16.0, ui::TEXT);
+        ui::text(&best, x, r.y + 66.0, 16.0, ui::TEXT);
     }
     ui::text_centered(games::ALL[selected].controls, cx, 546.0, 22.0, ui::TEXT);
-    let hint = "Arrows and Enter, 1-9 or click to play   P pause   Esc quit";
+    let hint = match hand {
+        Hand::Off => "Arrows and Enter, 1-9 or click to play   C hand control   Esc quit",
+        Hand::Seen { .. } => "Point with your hand, pinch thumb and finger to play",
+        // The camera's own message goes here.
+        _ => return,
+    };
     ui::text_centered(hint, cx, 576.0, 18.0, ui::MUTED);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn up_and_down_stay_in_their_column_and_undo_each_other() {
+        let up = Input {
+            up_pressed: true,
+            ..Default::default()
+        };
+        let down = Input {
+            down_pressed: true,
+            ..Default::default()
+        };
+        for i in 0..games::ALL.len() {
+            let next = step(i, &down);
+            assert!(next < games::ALL.len());
+            assert_eq!(next % COLUMNS, i % COLUMNS);
+            assert_eq!(step(next, &up), i);
+        }
+    }
+
+    #[test]
+    fn cards_fit_above_the_hints() {
+        assert!(card(games::ALL.len() - 1).bottom() < 526.0);
+    }
 }

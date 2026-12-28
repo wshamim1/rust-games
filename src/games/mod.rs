@@ -1,13 +1,18 @@
 pub mod asteroids;
 pub mod blocks;
+pub mod bowling;
 pub mod breakout;
 pub mod connect4;
+pub mod crates;
 pub mod crossing;
 pub mod flappy;
 pub mod invaders;
+pub mod lander;
 pub mod minesweeper;
+pub mod missiles;
 pub mod muncher;
 pub mod pong;
+pub mod reversi;
 pub mod snake;
 pub mod twenty48;
 
@@ -21,7 +26,7 @@ pub struct Entry {
     pub start: fn() -> Box<dyn Game>,
 }
 
-pub const ALL: [Entry; 12] = [
+pub const ALL: [Entry; 17] = [
     Entry {
         name: "Snake",
         tagline: "Eat, grow, don't bite",
@@ -93,5 +98,35 @@ pub const ALL: [Entry; 12] = [
         tagline: "Outsmart the computer",
         controls: "Left / Right to choose, Space or click to drop",
         start: || Box::new(connect4::ConnectFour::new()),
+    },
+    Entry {
+        name: "Crates",
+        tagline: "Push crates onto targets",
+        controls: "Arrows or WASD to push, Space to undo, F to restart the level",
+        start: || Box::new(crates::Crates::new()),
+    },
+    Entry {
+        name: "Lander",
+        tagline: "Touch down gently",
+        controls: "Left / Right to tilt, Up for thrust; land slow and upright",
+        start: || Box::new(lander::Lander::new()),
+    },
+    Entry {
+        name: "Missiles",
+        tagline: "Defend the six cities",
+        controls: "Mouse or Arrows to aim, click or Space to fire",
+        start: || Box::new(missiles::Missiles::new()),
+    },
+    Entry {
+        name: "Reversi",
+        tagline: "Trap and flip discs",
+        controls: "Arrows to choose, Space or click to place a disc",
+        start: || Box::new(reversi::Reversi::new()),
+    },
+    Entry {
+        name: "Bowling",
+        tagline: "Throw with your hand",
+        controls: "Flick the mouse up, press Space, or press C and swing your hand",
+        start: || Box::new(bowling::Bowling::new()),
     },
 ];

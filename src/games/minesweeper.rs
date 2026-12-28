@@ -1,6 +1,6 @@
 use macroquad::{prelude::*, rand::gen_range};
 
-use crate::{Game, Input, Status, ui};
+use crate::{Game, HandStyle, Input, Status, ui};
 
 const COLS: usize = 16;
 const ROWS: usize = 14;
@@ -230,6 +230,10 @@ impl Game for Minesweeper {
     fn info(&self) -> String {
         let left = MINES as i32 - self.flags() as i32;
         format!("Mines {left}   Time {}", self.time as u32)
+    }
+
+    fn hand_style(&self) -> HandStyle {
+        HandStyle::Pointer
     }
 }
 
