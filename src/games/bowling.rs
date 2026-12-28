@@ -1,8 +1,10 @@
-use std::collections::VecDeque;
-
 use macroquad::prelude::*;
 
-use crate::{Game, Hand, HandStyle, Input, Status, ui};
+use crate::{
+    Game, Hand, HandStyle, Input, Status,
+    swing::{Flick, HandSwing, Swing},
+    ui,
+};
 
 // The lane is measured in meters: x from its middle, y from the foul line.
 const LANE_HALF: f32 = 0.525;
@@ -38,20 +40,7 @@ const SWING_GAIN: f32 = 0.045;
 const SETTLE_TIME: f32 = 1.6;
 const RESULT_TIME: f32 = 1.6;
 
-// Swings are measured in screen or picture heights per second.
-const MOUSE_MIN: f32 = 0.5;
-const MOUSE_FULL: f32 = 3.0;
-const HAND_MIN: f32 = 0.7;
-const HAND_FULL: f32 = 3.0;
-/// Shortest upward hand movement that counts as a throw.
-const HAND_RISE: f32 = 0.15;
-/// How long the hand must be still before a throw.
-const HAND_STILL: f32 = 0.35;
-/// Fast hands blur and vanish, so a swing that disappears still counts.
-const HAND_LOST: f32 = 0.12;
-
 const RED: Color = Color::new(0.93, 0.30, 0.34, 1.0);
-const GREEN: Color = Color::new(0.42, 0.84, 0.50, 1.0);
 
 // ---- Scoring ----
 
@@ -139,35 +128,6 @@ fn symbols(frame: &[u32]) -> Vec<String> {
     out
 }
 
-// ---- Swings ----
-
-/// Recent positions of the mouse or hand.
-#[derive(Default)]
-struct Trail(VecDeque<(f32, Vec2)>);
-
-impl Trail {
-    fn push(&mut self, time: f32, pos: Vec2) {
-        self.0.push_back((time, pos));
-        while self.0.front().is_some_and(|(t, _)| time - t > 0.5) {
-            self.0.pop_front();
-        }
-    }
-
-    /// The oldest position at most `span` seconds before the newest.
-    fn since(&self, span: f32) -> Option<(f32, Vec2)> {
-        let (now, _) = *self.0.back()?;
-        self.0.iter().copied().find(|(t, _)| now - t <= span)
-    }
-
-    /// Average velocity over the last `span` seconds.
-    fn velocity(&self, span: f32) -> Vec2 {
-        match (self.since(span), self.0.back()) {
-            (Some((t0, p0)), Some(&(t1, p1))) if t1 > t0 => (p1 - p0) / (t1 - t0),
-            _ => Vec2::ZERO,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Throw {
     /// From 0 to 1.
@@ -175,107 +135,12 @@ struct Throw {
     slope: f32,
 }
 
-/// Turns a swing's direction into the direction of the ball.
-fn swing_slope(dir: Vec2) -> f32 {
-    (SWING_GAIN * dir.x / (-dir.y).max(0.01)).clamp(-MAX_SLOPE, MAX_SLOPE)
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum Gesture {
-    /// Waiting for the hand to be low and still.
-    #[default]
-    Waiting,
-    Ready,
-    Swinging {
-        start: Vec2,
-        end: Vec2,
-        peak: f32,
-    },
-}
-
-/// Recognises an underarm throw: hold the hand low, then swing it up.
-#[derive(Default)]
-struct HandSwing {
-    trail: Trail,
-    gesture: Gesture,
-    still_since: Option<f32>,
-    /// Time since the hand was last seen.
-    unseen: f32,
-}
-
-impl HandSwing {
-    fn update(&mut self, hand: Hand, dt: f32) -> Option<Throw> {
-        self.unseen += dt;
-        if let Hand::Seen { pos, time, .. } = hand {
-            // The camera is slower than the game, so pictures repeat.
-            if self.trail.0.back().is_none_or(|&(t, _)| t != time) {
-                self.unseen = 0.0;
-                // Pictures are wider than high; use the same unit both ways.
-                return self.moved(vec2(pos.x * 4.0 / 3.0, pos.y), time);
-            }
+impl From<Swing> for Throw {
+    fn from(swing: Swing) -> Self {
+        Self {
+            power: swing.power,
+            slope: (SWING_GAIN * swing.lean).clamp(-MAX_SLOPE, MAX_SLOPE),
         }
-        match self.gesture {
-            Gesture::Swinging { .. } if self.unseen > HAND_LOST => self.release(),
-            _ if self.unseen > 1.0 => {
-                self.reset();
-                None
-            }
-            _ => None,
-        }
-    }
-
-    fn moved(&mut self, pos: Vec2, time: f32) -> Option<Throw> {
-        self.trail.push(time, pos);
-        let vel = self.trail.velocity(0.2);
-        let up = -vel.y;
-        match self.gesture {
-            Gesture::Waiting => {
-                if pos.y < 0.5 || vel.length() > 0.35 {
-                    self.still_since = None;
-                } else if time - *self.still_since.get_or_insert(time) >= HAND_STILL {
-                    self.gesture = Gesture::Ready;
-                }
-            }
-            Gesture::Ready if up > HAND_MIN => {
-                let start = self.trail.since(0.2).map_or(pos, |(_, p)| p);
-                self.gesture = Gesture::Swinging {
-                    start,
-                    end: pos,
-                    peak: up,
-                };
-            }
-            // Raised slowly: not a throw.
-            Gesture::Ready if pos.y < 0.35 => self.reset(),
-            Gesture::Ready => {}
-            Gesture::Swinging { start, end, peak } => {
-                let slowing = up < 0.6 * peak;
-                self.gesture = Gesture::Swinging {
-                    start,
-                    end: if pos.y < end.y { pos } else { end },
-                    peak: peak.max(up),
-                };
-                if slowing || pos.y < 0.1 {
-                    return self.release();
-                }
-            }
-        }
-        None
-    }
-
-    fn release(&mut self) -> Option<Throw> {
-        let gesture = self.gesture;
-        self.reset();
-        match gesture {
-            Gesture::Swinging { start, end, peak } if start.y - end.y >= HAND_RISE => Some(Throw {
-                power: ((peak - HAND_MIN) / (HAND_FULL - HAND_MIN)).clamp(0.0, 1.0),
-                slope: swing_slope(end - start),
-            }),
-            _ => None,
-        }
-    }
-
-    fn reset(&mut self) {
-        *self = Self::default();
     }
 }
 
@@ -321,8 +186,7 @@ pub struct Bowling {
     message: String,
     key_aim: KeyAim,
     key_time: f32,
-    /// Set while the ball is held with the mouse.
-    drag: Option<Trail>,
+    flick: Flick,
     swing: HandSwing,
     hand: Hand,
     time: f32,
@@ -399,7 +263,7 @@ impl Bowling {
             message: String::new(),
             key_aim: KeyAim::Idle,
             key_time: 0.0,
-            drag: None,
+            flick: Flick::default(),
             swing: HandSwing::default(),
             hand: Hand::Off,
             time: 0.0,
@@ -414,7 +278,7 @@ impl Bowling {
         self.phase = Phase::Rolling;
         self.timer = SETTLE_TIME;
         self.key_aim = KeyAim::Idle;
-        self.drag = None;
+        self.flick = Flick::default();
         self.swing.reset();
     }
 
@@ -448,34 +312,18 @@ impl Bowling {
     }
 
     fn aim_with_mouse(&mut self, input: &Input) {
-        if input.click {
-            self.drag = Some(Trail::default());
-        }
-        let Some(trail) = &mut self.drag else {
-            return;
-        };
-        trail.push(self.time, input.mouse / ui::HEIGHT);
-        let vel = trail.velocity(0.12);
-        let up = -vel.y;
-        if !input.mouse_down {
-            self.drag = None;
-            if up > MOUSE_MIN {
-                self.throw(Throw {
-                    power: ((up - MOUSE_MIN) / (MOUSE_FULL - MOUSE_MIN)).clamp(0.0, 1.0),
-                    slope: swing_slope(vel),
-                });
-            }
-        } else if up < MOUSE_MIN {
-            // The ball stays put once the swing starts.
+        if let Some(swing) = self.flick.update(input, self.time) {
+            self.throw(swing.into());
+        } else if self.flick.is_aiming() {
             self.ball.x = (input.mouse.x - ui::WIDTH / 2.0) / scale_at(0.0);
         }
     }
 
     fn aim_with_hand(&mut self, dt: f32) {
-        if let Some(throw) = self.swing.update(self.hand, dt) {
-            self.throw(throw);
+        if let Some(swing) = self.swing.update(self.hand, dt) {
+            self.throw(swing.into());
         } else if let Hand::Seen { pos, .. } = self.hand
-            && !matches!(self.swing.gesture, Gesture::Swinging { .. })
+            && !self.swing.is_swinging()
         {
             let target = ((pos.x - 0.5) * 1.4).clamp(-MAX_START, MAX_START);
             // Glide, because tracking trembles a little.
@@ -589,20 +437,14 @@ impl Bowling {
     }
 
     fn hint(&self) -> (&'static str, Color) {
-        match (self.key_aim, self.drag.is_some()) {
-            (KeyAim::Direction, _) => return ("Space to set the direction", ui::TEXT),
-            (KeyAim::Power { .. }, _) => return ("Space to throw", ui::TEXT),
-            (_, true) => return ("Flick up and let go", ui::TEXT),
-            _ => {}
-        }
-        match (self.hand, self.swing.gesture) {
-            (Hand::Off, _) => ("Drag up and let go, press Space, or C to use your hand", ui::TEXT),
-            (Hand::Starting, _) => ("Starting the camera...", ui::MUTED),
-            (Hand::Failed(reason), _) => (reason, RED),
-            (_, Gesture::Ready) => ("Swing your hand up to throw!", GREEN),
-            (_, Gesture::Swinging { .. }) => ("", GREEN),
-            (Hand::Missing, _) => ("Show your hand to the camera", ui::ACCENT),
-            (Hand::Seen { .. }, _) => ("Hold your hand low and still", ui::ACCENT),
+        match self.key_aim {
+            KeyAim::Direction => ("Space to set the direction", ui::TEXT),
+            KeyAim::Power { .. } => ("Space to throw", ui::TEXT),
+            KeyAim::Idle if self.flick.is_held() => ("Flick up and let go", ui::TEXT),
+            KeyAim::Idle => self.swing.hint(self.hand).unwrap_or((
+                "Drag up and let go, press Space, or C to use your hand",
+                ui::TEXT,
+            )),
         }
     }
 }
@@ -717,25 +559,6 @@ impl Bowling {
         }
     }
 
-    /// Where the camera sees the hand.
-    fn draw_hand(&self) {
-        if matches!(self.hand, Hand::Off | Hand::Failed(_)) {
-            return;
-        }
-        let r = Rect::new(20.0, 122.0, 128.0, 96.0);
-        draw_rectangle(r.x, r.y, r.w, r.h, ui::PANEL);
-        // Hold the hand in the lower half to get ready.
-        draw_rectangle(r.x, r.y + r.h / 2.0, r.w, r.h / 2.0, ui::LINE);
-        let ready = self.swing.gesture != Gesture::Waiting;
-        let color = if ready { GREEN } else { ui::ACCENT };
-        draw_rectangle_lines(r.x, r.y, r.w, r.h, 4.0, color);
-        if let Hand::Seen { pos, .. } = self.hand {
-            let p = vec2(r.x, r.y) + pos.clamp(Vec2::ZERO, Vec2::ONE) * vec2(r.w, r.h);
-            draw_circle(p.x, p.y, 8.0, color);
-        }
-        ui::text("C: next camera / off", r.x, r.bottom() + 18.0, 16.0, ui::MUTED);
-    }
-
     fn draw_aim(&self) {
         let slope = match self.key_aim {
             KeyAim::Idle => return,
@@ -768,7 +591,7 @@ impl Game for Bowling {
                 if self.phase == Phase::Aiming {
                     self.aim_with_mouse(input);
                 }
-                let busy = self.key_aim != KeyAim::Idle || self.drag.is_some();
+                let busy = self.key_aim != KeyAim::Idle || self.flick.is_held();
                 if self.phase == Phase::Aiming && !busy {
                     self.aim_with_hand(dt);
                 }
@@ -842,7 +665,7 @@ impl Game for Bowling {
         draw_rectangle(cx - pit, 112.0, 2.0 * pit, 34.0, ui::LINE);
         self.draw_card();
         self.draw_pin_map();
-        self.draw_hand();
+        self.swing.draw(self.hand, vec2(20.0, 122.0));
         match self.phase {
             Phase::Result => {
                 let special = self.pins.iter().all(|p| p.down);

@@ -1,6 +1,6 @@
 # Rust Arcade
 
-Seventeen classic games in one window, written in Rust with
+Eighteen classic games in one window, written in Rust with
 [macroquad](https://macroquad.rs).
 
 ![Menu](screenshots/menu.png)
@@ -30,6 +30,7 @@ cargo run --release
 | Missiles | Shoot down missiles before they hit your cities | Mouse or Arrows to aim, click or Space to fire |
 | Reversi | Trap and flip discs to hold more than the computer | Arrows to choose, Space or click to place |
 | Bowling | Knock down the pins over ten frames | Swing your hand (see below), flick the mouse up, or Space for direction, power and throw |
+| Basketball | Score all you can in 60 seconds; the hoop starts to move | Swing your hand, flick the mouse up, or hold Space and let go; Left / Right to move |
 
 WASD works in place of the arrows. In any game, `P` pauses, `Esc` returns to
 the menu and `Enter` restarts after a game ends.
@@ -43,13 +44,13 @@ Pinching thumb and index finger is the action button.
 | Where | Moving your hand | Pinching |
 | --- | --- | --- |
 | Menu, Minesweeper, Connect Four, Missiles, Reversi | Moves a pointer | Clicks |
-| Bowling | See below | |
+| Bowling, Basketball | See below | |
 | All other games | Works like a joystick: away from the middle is an arrow key | Space |
 
 After a game ends, pinch to play again. The keyboard and mouse keep working, and
 you need them for `Esc`, `P`, and the flags in Minesweeper.
 
-To bowl, hold your hand low and still until the frame turns green, then swing it
+To throw a ball, hold your hand low and still until the frame turns green, then swing it
 up. The ball follows your hand left and right. A faster swing throws harder, and
 a slanted one aims to that side.
 
@@ -69,7 +70,7 @@ Best scores are saved in `highscores.txt` in the folder you run from.
 | ![Flappy](screenshots/flappy.png) | ![Connect Four](screenshots/connect-four.png) |
 | ![Crates](screenshots/crates.png) | ![Lander](screenshots/lander.png) |
 | ![Missiles](screenshots/missiles.png) | ![Reversi](screenshots/reversi.png) |
-| ![Bowling](screenshots/bowling.png) | |
+| ![Bowling](screenshots/bowling.png) | ![Basketball](screenshots/basketball.png) |
 
 ## Develop
 

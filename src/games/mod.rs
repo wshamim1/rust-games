@@ -1,4 +1,5 @@
 pub mod asteroids;
+pub mod basketball;
 pub mod blocks;
 pub mod bowling;
 pub mod breakout;
@@ -26,7 +27,7 @@ pub struct Entry {
     pub start: fn() -> Box<dyn Game>,
 }
 
-pub const ALL: [Entry; 17] = [
+pub const ALL: [Entry; 18] = [
     Entry {
         name: "Snake",
         tagline: "Eat, grow, don't bite",
@@ -128,5 +129,11 @@ pub const ALL: [Entry; 17] = [
         tagline: "Throw with your hand",
         controls: "Flick the mouse up, press Space, or press C and swing your hand",
         start: || Box::new(bowling::Bowling::new()),
+    },
+    Entry {
+        name: "Basketball",
+        tagline: "Beat the buzzer",
+        controls: "Flick the mouse up, hold and release Space, or C and swing your hand",
+        start: || Box::new(basketball::Basketball::new()),
     },
 ];

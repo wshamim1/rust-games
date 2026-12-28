@@ -7,6 +7,7 @@ pub mod handpad;
 pub mod input;
 pub mod menu;
 pub mod scores;
+pub mod swing;
 pub mod ui;
 
 pub use hand::Hand;
