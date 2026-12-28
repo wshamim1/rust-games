@@ -1,0 +1,13 @@
+[package]
+name = "rust-games"
+version = "0.1.0"
+edition = "2024"
+description = "A small arcade of classic games written in Rust"
+publish = false
+
+[dependencies]
+macroquad = "0.4"
+
+# Keep the game smooth in `cargo run` without needing --release.
+[profile.dev]
+opt-level = 1
